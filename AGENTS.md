@@ -72,6 +72,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\update-page.ps1 -Device $env:
 
 # shell/Java change
 python tools\build_apk.py
+python tools\build_apk.py --release   # private signing key (uninstall first)
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Device $env:KIOSK_DEVICE
 
 # local preview with the same proxies

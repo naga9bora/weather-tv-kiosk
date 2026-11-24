@@ -300,15 +300,30 @@ public class MainActivity extends Activity {
     /** One copy of the JS bridge, shared by onCreate and recreateWebView. */
     private void installBridge(WebView v) {
         v.addJavascriptInterface(new AndroidInterface() {
+            private boolean originOk() {
+                String u = (web == null) ? null : web.getUrl();
+                return u != null && u.startsWith("http://weather.local");
+            }
+
             @Override
             @JavascriptInterface
             public void requestExit() {
+                if (!originOk()) {
+                    Log.w(TAG, "requestExit ignored: unexpected origin " +
+                            (web == null ? "null" : web.getUrl()));
+                    return;
+                }
                 moveTaskToBack(true);
             }
 
             @Override
             @JavascriptInterface
             public void beat() {
+                if (!originOk()) {
+                    Log.w(TAG, "beat ignored: unexpected origin " +
+                            (web == null ? "null" : web.getUrl()));
+                    return;
+                }
                 lastBeatMs = SystemClock.elapsedRealtime();
                 if (!beatSeen) {
                     beatSeen = true;

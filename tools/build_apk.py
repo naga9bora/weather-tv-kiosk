@@ -3,6 +3,7 @@
     python tools/build_apk.py
     python tools/build_apk.py --allow-keyless   # panel without provider keys
     python tools/build_apk.py --debug           # keep WebView DevTools on
+    python tools/build_apk.py --release         # sign with a private release key
 
 Requires the SDK bits in .sdk/ (platform android.jar + build-tools). Everything
 else is Python/Java that is already on the machine.
@@ -108,6 +109,11 @@ def main():
     # The shipped default is off; a technician can still open a 10-minute window
     # with MENU x3 or `adb shell am start ... --ez debug true`.
     debug = "--debug" in sys.argv
+    # --release: sign with a dedicated release keystore instead of the shared
+    # debug key. Required before distributing the APK: the debug key is the same
+    # on every developer machine. Switching requires uninstalling the old APK
+    # first (signature mismatch); app data is wiped.
+    release = "--release" in sys.argv
 
     # --- unpack SDK if needed -------------------------------------------------
     for name, pattern in (("platform-29.zip", "android.jar"), ("build-tools-29.zip", "aapt2.exe")):
@@ -196,18 +202,57 @@ def main():
 
     # --- 5. align + sign ------------------------------------------------------
     aligned = os.path.join(BUILD, "app-aligned.apk")
+
     run([zipalign, "-f", "4", with_dex, aligned])
 
-    keystore = os.path.join(ROOT, ".sdk", "debug.keystore")
-    if not os.path.exists(keystore):
-        run([java_tool("keytool"), "-genkeypair", "-keystore", keystore,
-             "-storepass", "android", "-keypass", "android",
-             "-alias", "androiddebugkey", "-keyalg", "RSA", "-keysize", "2048",
-             "-validity", "10000", "-dname", "CN=Android Debug,O=Android,C=US"])
+    if release:
+        keystore = os.path.join(ROOT, ".sdk", "release.keystore")
+        alias = "release"
+        # Password lives in keys.local.json (git-ignored) so the keystore stays
+        # usable across builds without being committed.
+        storepass = (keys.get("storepass") or "").strip()
+        if not storepass:
+            storepass = secrets.token_hex(16)
+            keys["storepass"] = storepass
+            # persist
+            try:
+                cfg = {}
+                p = os.path.join(ROOT, "keys.local.json")
+                try:
+                    with open(p, "r", encoding="utf-8-sig") as f:
+                        cfg = json.load(f) or {}
+                except (IOError, OSError, ValueError):
+                    cfg = {}
+                cfg["storepass"] = storepass
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump(cfg, f, indent=2, ensure_ascii=False)
+                    f.write("\n")
+            except OSError as e:
+                raise SystemExit("cannot write storepass to keys.local.json: %s" % e)
+            print("generated release-keystore password in keys.local.json")
+        if not os.path.exists(keystore):
+            print("generating release keystore (one-time)...")
+            run([java_tool("keytool"), "-genkeypair", "-keystore", keystore,
+                 "-storepass", storepass, "-keypass", storepass,
+                 "-alias", alias, "-keyalg", "RSA", "-keysize", "2048",
+                 "-validity", "10000", "-dname", "CN=Weather Kiosk"])
+        ks_pass = "pass:" + storepass
+        key_pass = "pass:" + storepass
+    else:
+        keystore = os.path.join(ROOT, ".sdk", "debug.keystore")
+        alias = "androiddebugkey"
+        if not os.path.exists(keystore):
+            run([java_tool("keytool"), "-genkeypair", "-keystore", keystore,
+                 "-storepass", "android", "-keypass", "android",
+                 "-alias", alias, "-keyalg", "RSA", "-keysize", "2048",
+                 "-validity", "10000", "-dname", "CN=Android Debug,O=Android,C=US"])
+        ks_pass = "pass:android"
+        key_pass = "pass:android"
 
+    print(f"signing with {'release' if release else 'debug'} keystore: {keystore}")
     out = os.path.join(DIST, "weather-kiosk.apk")
     run(["java", "-jar", apksigner_jar, "sign",
-         "--ks", keystore, "--ks-pass", "pass:android", "--key-pass", "pass:android",
+         "--ks", keystore, "--ks-pass", ks_pass, "--key-pass", key_pass,
          "--out", out, aligned])
     run(["java", "-jar", apksigner_jar, "verify", "--print-certs", out],
         stdout=subprocess.DEVNULL)

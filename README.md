@@ -119,6 +119,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\update-page.ps1
 
 # rebuild the APK (only needed when android/ changes)
 python tools\build_apk.py
+python tools\build_apk.py --release   # ship with a private release key (uninstall first)
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 
 # preview on this PC
@@ -300,6 +301,16 @@ element. `python tools\build_apk.py --allow-keyless` builds without them.
 Pass `--host 0.0.0.0` only on a network you trust, to preview from the TV or a
 phone. It also refuses requests whose `Host`/`Origin` is not a local name, so
 a page on another origin cannot use DNS rebinding to reach the proxy.
+
+## Signing keys (release builds)
+
+The default build is signed with a shared debug key, which is fine for a single
+device you control. To distribute the APK, build with `--release`: it generates
+a private keystore in `.sdk/release.keystore` (git-ignored) on first run and
+stores its password in `keys.local.json`. Switching from the debug key to the
+release key requires an uninstall first (`scripts\install.ps1 -Reinstall`),
+which wipes app data. Keep the keystore and password safe; losing them means
+you cannot update the app in place.
 
 ## Health check
 

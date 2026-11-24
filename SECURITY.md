@@ -33,6 +33,8 @@ information in any report or issue.
 - The installed APK keeps the keys in its private assets directory, which is
   normal for an app but means the APK file should not be shared. Anyone who can
   read the APK can extract the provider keys and the page-signing key.
+  A release build (`--release`) is signed with a private keystore that is
+  never committed; keep the keystore and its password safe.
 - The device address is never stored; scripts read `-Device <ip:5555>` or
   `KIOSK_DEVICE`.
 - **DevTools.** `WebView.setWebContentsDebuggingEnabled` is off in a shipped
