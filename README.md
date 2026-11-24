@@ -248,7 +248,9 @@ configured in `CONFIG`:
   cycle dark → light → auto; the choice is saved in the browser (localStorage)
   and survives reloads. Or set `CONFIG.theme` in `static/index.html` to
   `"light"` or `"auto"` for a build-time default. The radar basemap switches to
-  CARTO's light style in light mode.
+  CARTO's light style in light mode. The overnight dimming veil only applies to
+  the dark theme (`nightDim.lightLevel` defaults to `0`), so "terang" stays
+  bright at night instead of looking like a grey filter.
 
 ![Light theme variant](docs/kiosk-light.png)
 

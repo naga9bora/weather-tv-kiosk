@@ -303,7 +303,9 @@ const CONFIG = {
 
   // Lobby housekeeping. Night dimming cuts light spill and panel wear after
   // hours; the overlay is pointer-transparent so nothing else changes.
-  nightDim: { from: "23:30", to: "06:30", level: 0.55 },
+  // `level` is the veil over the dark theme; `lightLevel` is the veil over the
+  // light theme, which stays at 0 so opting into "terang" stays bright.
+  nightDim: { from: "23:30", to: "06:30", level: 0.55, lightLevel: 0 },
 
   // Burn-in care: drift the whole layout by a couple of pixels every 30 min,
   // and blank the static header for 30 s once an hour. Set blankHeader:false
@@ -1696,6 +1698,10 @@ function applyTheme(name) {
   CONFIG.theme = chosen;
   // Re-install the basemap so CARTO uses the matching light/dark style.
   try { if (radarMap && typeof installRadarBase === "function") installRadarBase(radarBaseIdx || 0); } catch (e) {}
+  // Night veil is theme-dependent; refresh it now instead of waiting for the
+  // 30 s housekeeping tick. NIGHT is still in its temporal dead zone on the
+  // very first (module-load) call, hence the guard.
+  try { applyNightDim(); } catch (e) {}
 }
 function cycleTheme() {
   const cur = currentTheme();
@@ -1739,17 +1745,32 @@ function hmToMin(s) {
   return (+p[0] || 0) * 60 + (+p[1] || 0);
 }
 
+/* Wall clock in the kiosk's own timezone (TZ), not the device's. An emulator
+   or a box left on UTC would otherwise dim/blank at the wrong local hour. */
+function tzHourMinute() {
+  const d = new Date();
+  const h = +d.toLocaleString("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }) % 24;
+  const m = +d.toLocaleString("en-GB", { timeZone: TZ, minute: "2-digit" });
+  return { h: h, m: m };
+}
+
 /* Dim the panel overnight: less light spill in a closed lobby, and less
-   backlight load on the panel. The overlay never intercepts input. */
+   backlight load on the panel. The overlay never intercepts input.
+   Light theme is an explicit "show me a bright panel" choice, so it gets its
+   own (default zero) level instead of the dark theme's veil. */
 function applyNightDim() {
   const el = $("dim");
   if (!el) return;
-  const n = new Date();
-  const now = n.getHours() * 60 + n.getMinutes();
+  const clock = tzHourMinute();
+  const now = clock.h * 60 + clock.m;
   const a = hmToMin(NIGHT.from), b = hmToMin(NIGHT.to);
   const on = NIGHT.from === NIGHT.to ? false
     : (a <= b ? (now >= a && now < b) : (now >= a || now < b));
-  el.style.opacity = on ? String(NIGHT.level == null ? 0.55 : NIGHT.level) : "0";
+  const light = document.body.classList.contains("light");
+  const level = light
+    ? (NIGHT.lightLevel == null ? 0 : NIGHT.lightLevel)
+    : (NIGHT.level == null ? 0.55 : NIGHT.level);
+  el.style.opacity = on ? String(level) : "0";
 }
 
 /* Burn-in care: walk the whole layout through four small offsets. */
@@ -1839,15 +1860,16 @@ setInterval(function () {
     nowcastAt = 0;
   }
   const n = new Date();
-  const hourKey = ymdTZ(n) + " " + n.getHours();
+  const clock = tzHourMinute();
+  const hourKey = ymdTZ(n) + " " + clock.h;
   // One short blank per hour, to rest the static header pixels.
-  if (BURNIN.blankHeader && n.getMinutes() === (BURNIN.blankAt == null ? 45 : BURNIN.blankAt)
+  if (BURNIN.blankHeader && clock.m === (BURNIN.blankAt == null ? 45 : BURNIN.blankAt)
       && blankedHour !== hourKey) {
     blankedHour = hourKey;
     blankHeader();
   }
   // Reload once a night: clears WebView memory while the lobby is empty.
-  if (n.getHours() === 4 && n.getMinutes() < 5 && nightlyReloaded !== hourKey) {
+  if (clock.h === 4 && clock.m < 5 && nightlyReloaded !== hourKey) {
     nightlyReloaded = hourKey;
     location.reload();
   }
