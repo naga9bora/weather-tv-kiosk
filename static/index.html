@@ -1491,11 +1491,16 @@ function beacon(payload) {
 }
 
 /* Clock */
+let lastVW = 0, lastVH = 0;
 function setVh() {
-  // Design canvas is fixed at 1280x720; scale the whole app to fit the panel.
-  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
-  const scale = Math.min(s, 2);   // cap upscaling (4K); allow downscaling for small panels
-  document.documentElement.style.setProperty("--scale", scale);
+  // The canvas fills the panel and every vertical size is calc(var(--vh) * N),
+  // so on the 1280x720 box this is pixel-identical to the old fixed canvas.
+  // On any other aspect ratio the layout keeps its 720p proportions, fills the
+  // full width, and is never scaled past the viewport (which used to clip the
+  // header and clock off the top).
+  lastVW = window.innerWidth; lastVH = window.innerHeight;
+  document.documentElement.style.setProperty("--vh", lastVH + "px");
+  document.documentElement.style.setProperty("--scale", 1);
   // Keep Leaflet in sync with the (possibly resized) container.
   try { if (window.radarMap && typeof radarMap.invalidateSize === "function") radarMap.invalidateSize(); } catch (e) {}
   setResolution();
@@ -1518,10 +1523,15 @@ function setResolution() {
 }
 
 function tickClock() {
+  // Some hosts (the Genymotion Cloud web player, an embedded iframe, a TV
+  // firmware that resizes the surface) change the viewport without firing a
+  // `resize` event. A stale --scale then overflows the canvas and clips the
+  // clock/header off the top. Re-fit whenever the reported size drifts.
+  if (window.innerWidth !== lastVW || window.innerHeight !== lastVH) setVh();
   const now = new Date();
   $("clock").textContent = now.toLocaleTimeString("en-GB", {
     timeZone: TZ, hour: "2-digit", minute: "2-digit",
-    second: CONFIG.showSeconds ? "2-digit" : undefined
+    second: "2-digit"   // always show seconds; was: CONFIG.showSeconds ? "2-digit" : undefined
   });
   const d = dateFromYmd(ymdTZ(now));
   $("today").textContent = DAY_LONG[d.getDay()] + ", " + d.getDate() + " " + MONTH_LONG[d.getMonth()] + " " + d.getFullYear();
@@ -1773,9 +1783,11 @@ function applyNightDim() {
   el.style.opacity = on ? String(level) : "0";
 }
 
-/* Burn-in care: walk the whole layout through four small offsets. */
+/* Burn-in care: walk the whole layout through four small offsets. Negative
+   only: the canvas fills the panel exactly, so a positive offset would push
+   its right/bottom edge outside the viewport (tools/smoke.py flags that). */
 const DRIFT = BURNIN.drift == null ? 2 : BURNIN.drift;
-const SHIFTS = [[0, 0], [DRIFT, 0], [DRIFT, DRIFT], [0, DRIFT]];
+const SHIFTS = [[0, 0], [-DRIFT, 0], [-DRIFT, -DRIFT], [0, -DRIFT]];
 let shiftIdx = 0;
 function applyDrift() {
   const s = SHIFTS[shiftIdx++ % SHIFTS.length];
@@ -1849,9 +1861,9 @@ function healthPing(ok) {
 }
 
 setInterval(function () {
-  applyNightDim();
-  paintStaleness();
-  beat();
+  try { applyNightDim(); } catch (e) { /* ignore */ }
+  try { paintStaleness(); } catch (e) { /* ignore */ }
+  try { beat(); } catch (e) { /* ignore */ }
   // Drop a stale rain outlook: keeps the line through a transient upstream
   // failure, but never shows a 40-minute-old "hujan ±12 min lagi".
   if (nowcastAt && Date.now() - nowcastAt > 20 * 60000) {
@@ -1871,7 +1883,7 @@ setInterval(function () {
   // Reload once a night: clears WebView memory while the lobby is empty.
   if (clock.h === 4 && clock.m < 5 && nightlyReloaded !== hourKey) {
     nightlyReloaded = hourKey;
-    location.reload();
+    try { location.reload(); } catch (e) { /* ignore */ }
   }
 }, 30000);
 

@@ -178,7 +178,8 @@ def main():
         ("forecast strip", (res.get("days") or 0) >= 5, "%s cards" % res.get("days")),
         ("temperature", bool(res.get("temp")), res.get("temp")),
         ("android bridge", bool((res.get("bridge") or {}).get("beat")), "beat()"),
-        ("fits 1280x720", res.get("size") == [1280, 720], res.get("size")),
+        ("fills panel", res.get("size") == res.get("panel"),
+         "%s in %s" % (res.get("size"), res.get("panel"))),
         ("nothing clipped", not res.get("clipped"), res.get("clipped")),
         ("no container overflow", not res.get("over"), res.get("over")),
     ]

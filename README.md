@@ -159,12 +159,13 @@ which the first APK build generates automatically.)
   immediately reloads from the backup — so a broken push costs about 90 s, once,
   instead of a dark lobby. Pushing a new file changes the fingerprint and
   re-enables the primary copy automatically.
-- **Multi-resolution.** The page is authored on a fixed 1280x720 canvas and the
-  whole `#app` is scaled with `transform: scale(var(--scale))` to fit the panel
-  (`--scale = min(innerWidth/1280, innerHeight/720)`, capped at 2x). So the
-  tested 1280x720 layout is preserved on 1080p/4K and odd aspect ratios; on a
-  4K panel the UI is 2x with letterbox bars. `tools/smoke.py` still validates
-  the 1280x720 design canvas.
+- **Multi-resolution.** The page is authored as a 1280x720 layout and every
+  vertical size is `calc(var(--vh) * N)`, where `--vh` is the live panel height.
+  `#app` fills the panel, so a 1280x720 box renders the tested layout pixel for
+  pixel, a 1080p/4K panel scales up proportionally, and a wider or narrower
+  panel uses the full width instead of letterboxing or cropping. Nothing is ever
+  scaled past the viewport, so the header and clock cannot be pushed off-screen.
+  `tools/smoke.py` validates that the app fills the panel and nothing is clipped.
 
 ## Radar
 
@@ -323,7 +324,7 @@ python tools\smoke.py --json     # raw probe values
 
 It connects over adb, forwards the WebView devtools socket, and checks that the
 page renders, the status is not an error, the forecast strip has cards, the
-temperature is present, the `AndroidInterface` bridge is alive, the viewport is
-1280x720 and nothing is clipped. Exit code 1 means something needs attention.
+temperature is present, the `AndroidInterface` bridge is alive, the app fills
+the panel and nothing is clipped. Exit code 1 means something needs attention.
 If the shipped build has DevTools closed, the script opens the 10-minute window
 over adb first (the page reloads once).

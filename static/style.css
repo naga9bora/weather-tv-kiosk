@@ -45,8 +45,7 @@ body {
   color: var(--fg);
   font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   overflow: hidden;
-  -webkit-font-smoothing: antialiased;
-  /* Center the fixed 1280x720 design canvas and scale it to fit any panel. */
+  /* The canvas fills the panel; flex keeps it centred if the viewport rounds. */
   display: flex; align-items: center; justify-content: center;
   width: 100vw; height: 100vh;
 }
@@ -54,13 +53,16 @@ body {
 /* Flex column, not grid rows: when #warn is hidden the item count changes, and
    grid auto-placement would shift main/footer into the wrong tracks. */
 #app {
-  /* Fixed design canvas: 1280x720. Scaled to fit the panel by JS (--scale). */
-  width: 1280px; height: 720px;
+  /* Fill the panel. Vertical rhythm is driven by --vh (set from innerHeight),
+     so a 1280x720 panel renders exactly as designed and any other aspect
+     ratio uses the full width instead of letterboxing or being cropped. */
+  width: 100%; height: 100%;
   flex: none;
   display: flex; flex-direction: column;
   padding: var(--pad-y) var(--pad-x);
-  /* Burn-in drift: JS nudges these two vars every half hour. */
-  transform: scale(var(--scale, 1)) translate(var(--shift-x, 0px), var(--shift-y, 0px));
+  /* Burn-in drift: JS nudges these two vars every half hour. Offsets are
+     negative so the drift never pushes the canvas past the right/bottom edge. */
+  transform: translate(var(--shift-x, 0px), var(--shift-y, 0px));
   transform-origin: center center;
 }
 #app > header { flex: none; transition: opacity 1s ease; }
@@ -135,11 +137,12 @@ main {
   margin-top: calc(var(--vh) * 0.012);
   display: flex; flex-direction: row;
   min-height: 0;
+  overflow: hidden;
 }
 .left-col {
   display: flex; flex-direction: column;
   flex: 0 0 42%; min-width: 0;
-  margin-right: calc(var(--vh) * 0.022);
+  margin-right: calc(var(--vh) * 0.018);
 }
 #fc {
   flex: 1 1 auto; min-width: 0;

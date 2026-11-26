@@ -1,6 +1,8 @@
 # Android SDK pieces used only to build the APK
 .sdk/
 build/
+platform-tools/
+platform-tools.zip
 
 # build outputs (rebuild with tools/build_html.py + tools/build_apk.py)
 dist/
