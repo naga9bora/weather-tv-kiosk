@@ -110,7 +110,9 @@ Measured on the panel (1280x720, warning banner hidden): radar 317, now 352,
 fc 253, overflow 0. When an active warning is shown, `main` loses ~40 px and the
 air-quality card must still fit; `renderHaze()` hides its guidance line rather
 than clipping it. `tools/smoke.py` asserts no container overflow and nothing
-outside the viewport; run it after any layout change.
+outside the viewport; run it after any layout change. When the air-quality card
+hides itself (`body.no-haze`), the now card absorbs the freed column space and
+centres its content - never leave a half-empty column behind.
 
 ## Data and resilience rules
 
@@ -136,6 +138,9 @@ outside the viewport; run it after any layout change.
 - Footer status is three-state: `ok`, `ok · cache`, and `ralat` only when
   nothing rendered at all. Do not reintroduce per-source error strings.
 - Staleness: amber `basi N min` after 20 min, red after 45.
+- The IPU card carries no timestamp of its own; the reading time is parsed from
+  the APIMS `DATETIME` and painted on the card (`cerapan HH:MM`, amber
+  `basi N · HH:MM` past 3 h), because a cached reading with no age looks live.
 - Night dimming, burn-in drift, hourly header blanking and the 04:00 reload live
   in the "Kiosk housekeeping" block of `static/index.html`.
 - Keep housekeeping best-effort (`try/catch`), never allowed to break rendering.

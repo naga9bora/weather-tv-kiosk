@@ -311,6 +311,20 @@ main {
   color: var(--dim); text-transform: uppercase;
   letter-spacing: .08em; font-weight: 600; flex: none;
 }
+/* Reading time on the IPU card: without it a stopped fetch is invisible. */
+.hazeAge {
+  font-size: calc(var(--vh) * 0.015);
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: .01em;
+}
+.hazeAge.basi { color: #e0a63e; }
+/* No IPU card: the now card absorbs the freed space instead of leaving the
+   left column half empty. Its content is centred as a block, so the extra
+   height reads as padding rather than a hole. */
+body.no-haze #now { flex: 1 1 auto; justify-content: center; }
+body.no-haze #now .stats { margin-top: calc(var(--vh) * 0.045); }
 #haze .hazeVal {
   display: flex; align-items: center; margin-bottom: calc(var(--vh) * 0.004);
 }

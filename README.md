@@ -10,7 +10,10 @@ once installed.
 
 - **Header** — place, date and a live clock.
 - **Now** — temperature, feels-like, humidity, wind, rain, UV, sunrise/sunset.
-- **Air quality** — the IPU number and its band.
+- **Air quality** — the IPU number and its band, with the station's reading
+  time (`cerapan HH:MM`, amber `basi N · HH:MM` once the reading is older than
+  three hours). The IPU carries no timestamp of its own, so a stopped upstream
+  used to leave a reading that looked live forever.
 - **7-day forecast** — MET Malaysia's district forecast.
 - **Radar** — the latest RainViewer frame over a dark basemap, with a one-line
   60-minute rain outlook underneath.
@@ -123,6 +126,9 @@ page, never a frozen frame.
   (amber) and 45 min (red), or `ralat` only when nothing rendered at all.
 - **A dead source degrades, it does not blank.** The last good value stays for
   up to 12 h, and the radar keeps its previous frame.
+- **A hidden card leaves no hole.** If the air-quality source dies entirely the
+  card hides itself and the now card absorbs the freed space (content centred)
+  instead of leaving a half-empty column behind.
 - **Self-healing.** The page sends a heartbeat every 30 s; after 4 minutes of
   silence the shell rebuilds the WebView. A pushed page that never boots falls
   back to the previous copy after 90 s.

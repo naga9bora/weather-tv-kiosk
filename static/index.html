@@ -188,7 +188,7 @@
       </section>
 
       <section class="card" id="haze">
-        <div class="hazeHead"><span class="hazeHeadLabel">KUALITI UDARA · IPU</span></div>
+        <div class="hazeHead"><span class="hazeHeadLabel">KUALITI UDARA · IPU</span><span id="hazeAge" class="hazeAge"></span></div>
         <div class="hazeVal">
           <span id="hazeApi">—</span>
           <span id="hazeBand" class="hazeBand">—</span>
@@ -387,7 +387,10 @@ async function fetchHaze(loc) {
     for (const k of apiKeys) { const v = a[k]; if (v !== undefined && v !== null && v !== "") { api = Number(v); break; } }
     const tstr = String(a.DATETIME || a.RECORD_DT || "");
     const m = tstr.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/);
-    const t = m ? Date.parse(tstr.slice(0, 19)) : 0;
+    /* Every APIMS station is in Malaysia: read the stamp as MYT explicitly, so
+       the age on the card is right even on a box whose clock is on another
+       timezone (the WebView is often left on UTC). */
+    const t = m ? Date.parse(m[1] + "-" + m[2] + "-" + m[3] + "T" + m[4] + ":" + m[5] + ":" + (m[6] || "00") + "+08:00") : 0;
     const sLat = isFinite(Number(a.LATITUDE)) ? Number(a.LATITUDE) : (isFinite(Number(a.latitude)) ? Number(a.latitude) : NaN);
     const sLon = isFinite(Number(a.LONGITUDE)) ? Number(a.LONGITUDE) : (isFinite(Number(a.longitude)) ? Number(a.longitude) : NaN);
     if (wantLat != null && wantLon != null && isFinite(sLat) && isFinite(sLon)) {
@@ -400,12 +403,41 @@ async function fetchHaze(loc) {
   if (nearest) found = nearest;
   if (!found) return null;
   const band = hazeBand(found.api);
-  return { api: found.api, band: band, name: found.name };
+  return { api: found.api, band: band, name: found.name, t: found.t };
+}
+
+/* The IPU card carries no age of its own, so a cache that stops updating
+   looks exactly like live data - that is how a dead DOE fetch stayed on the
+   panel for hours. Show the station's reading time and go amber once the
+   reading is older than DOE's hourly update cycle. */
+let lastHaze = null;
+function paintHazeAge() {
+  const el = $("hazeAge");
+  if (!el) return;
+  if (!lastHaze || !lastHaze.t) { el.textContent = ""; el.className = "hazeAge"; return; }
+  const age = Date.now() - lastHaze.t;
+  if (age > 3 * 3600e3) {
+    el.className = "hazeAge basi";
+    el.textContent = "basi " + ageText(age) + " · " + clockHM(lastHaze.t);
+  } else {
+    el.className = "hazeAge";
+    el.textContent = "cerapan " + clockHM(lastHaze.t);
+  }
 }
 
 function renderHaze(hz) {
   const el = $("haze");
-  if (!hz || hz.api == null || hz.api < 0) { el.style.display = "none"; return; }
+  if (!hz || hz.api == null || hz.api < 0) {
+    el.style.display = "none";
+    lastHaze = null;
+    /* Let the now card take the whole column: a hidden card must not leave a
+       hole where the panel used to be. */
+    document.body.classList.add("no-haze");
+    return;
+  }
+  document.body.classList.remove("no-haze");
+  lastHaze = hz;
+  paintHazeAge();
   const bandName = HAZE_BANDS[hz.band] || HAZE_BANDS[0];
   const color = HAZE_COLORS[hz.band] || HAZE_COLORS[0];
   $("hazeApi").textContent = String(hz.api);
@@ -1996,6 +2028,7 @@ setInterval(function () {
   try { applyNightDim(); } catch (e) { /* ignore */ }
   try { paintStaleness(); } catch (e) { /* ignore */ }
   try { paintWarnings(); } catch (e) { /* ignore */ }
+  try { paintHazeAge(); } catch (e) { /* ignore */ }
   try { beat(); } catch (e) { /* ignore */ }
   // Drop a stale rain outlook: keeps the line through a transient upstream
   // failure, but never shows a 40-minute-old "hujan ±12 min lagi".
