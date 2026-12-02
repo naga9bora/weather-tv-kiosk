@@ -14,4 +14,18 @@
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">weather.local</domain>
     </domain-config>
+    <!--
+      eqms.doe.gov.my renewed onto "GlobalSign Root E46", which is not in the
+      Android 10 system store (the box cannot be updated). Without this the IPU
+      fetch fails with "Trust anchor not found" and the card is silently served
+      from cache forever. The anchor is scoped to this one host; every other
+      destination still uses only the system store.
+    -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">eqms.doe.gov.my</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/globalsign_root_e46" />
+        </trust-anchors>
+    </domain-config>
 </network-security-config>

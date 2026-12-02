@@ -180,6 +180,16 @@ outside the viewport; run it after any layout change.
 
 ## Device / tooling gotchas
 
+- The box is Android 10 and its CA store is frozen (138 roots). It does **not**
+  carry `GlobalSign Root E46`; when `eqms.doe.gov.my` renewed onto that root,
+  `/api/haze` started failing with `Trust anchor not found` and the IPU card sat
+  on a cached reading with no age, so the panel still looked healthy. The fix is
+  a per-host `<trust-anchors>` entry in `network_security_config.xml` plus the
+  public root in `android/res/raw/globalsign_root_e46.pem` — never a global
+  "trust everything" override. If another upstream renews onto a newer root,
+  pin it the same way; check with `emulator -accel-check` + a real APK install
+  rather than trusting the desktop browser, which fetches intermediates.
+
 - `adb push`/`install` fail on paths containing spaces; stage files in
   `%TEMP%` first. Example device id: `192.0.2.10:5555` (documentation range).
 - The box runs Android 10. `SYSTEM_ALERT_WINDOW` is required for autostart from
