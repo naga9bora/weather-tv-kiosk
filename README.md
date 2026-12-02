@@ -231,7 +231,8 @@ configured in `CONFIG`:
 | Burn-in drift | `burnIn.drift` (2 px) | The whole layout walks through four 2-px offsets every 30 min, so static text does not sit on the same pixels for weeks. |
 | Header blanking | `burnIn.blankHeader` | Static header fades out for 30 s at :45 each hour. Set `blankHeader: false` if the disappearing clock reads as a fault. |
 | Nightly reload | fixed at 04:00 | `location.reload()` clears WebView memory while the lobby is empty. |
-| Source cache | `CACHE_TTL_MS` (12 h) | Open-Meteo current, METAR and MET forecast rows are kept in `localStorage`; a failed fetch re-renders the last good copy, keeping its original timestamps. |
+| Source cache | `CACHE_TTL_MS` (12 h) | Open-Meteo current, METAR, MET forecast rows and IPU are kept in `localStorage`; a failed fetch re-renders the last good copy, keeping its original timestamps. |
+| Instant boot | last good panel | A reload (including the 04:00 one) paints the cached place and weather in ~100 ms, then the normal cycle corrects it. The footer reads `ok · cache` until the first fresh cycle lands, so the panel never sits on the spinner while the location lookup runs. |
 | Status badge | 3 states | `ok`, `ok · cache` (complete, some data carried over) and `ralat` only when nothing rendered at all. A single dead upstream no longer paints the panel red. |
 | Staleness badge | 20 / 45 min | The footer status turns amber `basi N min` after 20 min without a successful cycle and red after 45, so a frozen-but-painted screen is obvious. |
 | Dead-man ping | `CONFIG.healthPing` | Optional. Pings a healthchecks.io URL at most once a day after a good cycle, and `<url>/fail` after three empty cycles, so a dark panel reaches your phone. |

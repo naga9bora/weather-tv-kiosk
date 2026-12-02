@@ -125,6 +125,11 @@ outside the viewport; run it after any layout change.
 - Last-good cache (`CACHE_TTL_MS`, 12 h) covers current, METAR, forecast rows
   and air quality (IPU) in memory + `localStorage`. Cached data keeps its
   original timestamps.
+- `bootFromCache()` paints that copy before the network: `wk:loc` (the resolved
+  place) plus the source caches, then `safeRefresh()` corrects it. It sets
+  `lastGood` to the *cache* time so the footer says `ok · cache` and ages into
+  `basi N min`; it must never look fresh. The boot overlay stays up when there
+  is nothing to paint.
 - Warnings are awaited with the rest of the cycle (a race used to hide the
   banner) and their "berakhir dalam" countdown is repainted by the 30 s
   housekeeping tick; an expired warning hides itself.

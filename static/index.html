@@ -447,6 +447,9 @@ function jget(url, opts = {}, timeout = 15000) {
    "basi N min" once the cycle itself stops succeeding. */
 const CACHE_TTL_MS = 12 * 3600e3;
 const memCache = {};
+/* The resolved place, kept so a reload can paint the last good panel before
+   the location lookup (geolocation + ISP) has answered. */
+const LOC_CACHE_KEY = "wk:loc";
 
 function cacheKey(name, loc) {
   const la = loc && isFinite(Number(loc.lat)) ? Number(loc.lat).toFixed(2) : "";
@@ -1571,6 +1574,22 @@ function tickClock() {
    ===================================================================== */
 let lastGood = null;
 
+/* The model button sits in the header that renderNow() rewrites, so it has to
+   be re-bound after every render - including the instant cache paint. */
+function bindModelBadge() {
+  const preferredModel = currentModel();
+  const nextModel = MODEL_ORDER[(MODEL_ORDER.indexOf(preferredModel) + 1) % MODEL_ORDER.length];
+  const modelBadge = $("modelBadge");
+  if (!modelBadge) return;
+  modelBadge.textContent = "model: " + (MODEL_LABEL[preferredModel] || "auto");
+  modelBadge.onclick = function () {
+    try { localStorage.setItem("weatherModel", nextModel); } catch (e) { /* ignore */ }
+    // Re-render in place (no reload). Forced: the user asked for this cycle,
+    // so the 2-minute freshness guard must not swallow it.
+    safeRefresh(true);
+  };
+}
+
 async function refresh() {
   beacon({ stage: "start" });
   const errors = [];
@@ -1677,11 +1696,14 @@ async function refresh() {
   let statusMsg;
   if (!anyOk) {
     const first = errors.length ? errors[0] : "";
-    statusMsg = first.startsWith("location") ? "ralat lokasi"
-      : (first ? "ralat" : "tiada data");
-    if (first && !first.startsWith("location")) console.warn("[kiosk] all sources failed:", errors);
+    /* After an instant cache paint the panel is still complete, so a failed
+       cycle is not "ralat" - it is the same last-good copy, aging. */
+    statusMsg = bootPainted ? "ok · cache"
+      : (first.startsWith("location") ? "ralat lokasi" : (first ? "ralat" : "tiada data"));
+    if (!bootPainted && first && !first.startsWith("location")) console.warn("[kiosk] all sources failed:", errors);
   } else {
     statusMsg = cached.length ? "ok · cache" : "ok";
+    bootPainted = false;   // a real cycle landed; a later total failure is a real fault
   }
   $("srcBadge").textContent = cur ? "Open-Meteo"
     : (owm && !preferObs ? "OpenWeatherMap" : (obs ? "METAR " + obs.station : "tiada data"));
@@ -1691,23 +1713,16 @@ async function refresh() {
   $("updated").textContent = stampSrc + clockHM(stampAt) + " · "
     + "dikemas kini " + new Date().toLocaleTimeString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
   $("status").textContent = statusMsg;
-  $("status").className = anyOk ? "ok" : "err";
+  $("status").className = (anyOk || bootPainted) ? "ok" : "err";
   $("srcBadge").classList.toggle("stale", !anyOk);
   healthPing(anyOk);
   // Weather model selector button (cycles auto -> openmeteo -> openweathermap -> metar)
-  const curIdx = MODEL_ORDER.indexOf(preferredModel);
-  const nextModel = MODEL_ORDER[(curIdx + 1) % MODEL_ORDER.length];
-  const modelBadge = $("modelBadge");
-  modelBadge.textContent = "model: " + (MODEL_LABEL[preferredModel] || "auto");
-  modelBadge.onclick = function () {
-    try { localStorage.setItem("weatherModel", nextModel); } catch (e) { /* ignore */ }
-    // Re-render in place (no reload). Forced: the user asked for this cycle,
-    // so the 2-minute freshness guard must not swallow it.
-    safeRefresh(true);
-  };
+  bindModelBadge();
 
   if (anyOk) {
     lastGood = { loc, at: Date.now() };
+    /* Remember the place so the next boot can paint before the network. */
+    try { localStorage.setItem(LOC_CACHE_KEY, JSON.stringify({ at: lastGood.at, loc })); } catch (e) { /* quota */ }
     $("boot").classList.add("hide");
   }
 
@@ -1728,6 +1743,60 @@ async function refresh() {
     errors
   });
   return anyOk;
+}
+
+/* ---- instant boot -------------------------------------------------------
+   The nightly 04:00 reload and any restart used to sit on the boot overlay
+   while resolveLocation() ran (geolocation up to 3 s, then ISP up to 8 s) and
+   five fetches followed. The last good panel is already in localStorage, so
+   paint it first and let the normal cycle correct it. It never claims to be
+   fresh: the footer says "ok · cache" and paintStaleness() ages it from the
+   cache timestamp. Returns true when something was painted. */
+let bootPainted = false;
+
+function bootFromCache() {
+  let rec = null;
+  try { rec = JSON.parse(localStorage.getItem(LOC_CACHE_KEY) || "null"); } catch (e) { rec = null; }
+  const loc = rec && rec.loc;
+  if (!loc || !loc.locationId) return false;
+  if (Date.now() - (rec.at || 0) > CACHE_TTL_MS) return false;
+
+  const om = (cacheGet(cacheKey("current", loc)) || {}).value || null;
+  const obsRec = cacheGet(cacheKey("obs", loc));
+  const obs = obsRec ? obsRec.value : null;
+  const fc = fcCacheLoad(loc);
+  const hzRec = cacheGet(cacheKey("haze", loc));
+  if (!om && !obs) return false;   // the "now" card is what makes a panel
+
+  renderNow(loc, om, null, obs, om);
+  bindModelBadge();
+  if (fc && fc.rows.length) {
+    renderForecast(fc.rows);
+    $("fcTitle").textContent = "Ramalan 7 hari";
+    $("fcSrc").textContent = "MET Malaysia · ramalan cache";
+  } else if (om && om.daily) {
+    renderOmDaily(om.daily);
+    $("fcTitle").textContent = "Ramalan 7 hari";
+    $("fcSrc").textContent = "Open-Meteo · cache";
+  }
+  renderHourlyForecast(om && om.hourly);
+  renderHaze(hzRec ? hzRec.value : null);
+  /* Match the steady-state layout straight away: with the radar on, the
+     12-hour strip is hidden. Otherwise it would flash and then vanish when
+     the tiles land. loadRadar() re-shows it if the radar never loads. */
+  document.body.classList.toggle("has-radar", !!CONFIG.radar);
+  $("locBadge").textContent = "ramalan: " + loc.name;
+  $("srcBadge").textContent = om ? "Open-Meteo" : "METAR " + obs.station;
+  $("updated").textContent = "cache · " + clockHM(rec.at);
+  /* Let resolveLocation() reuse this place inside its 30-minute window, and
+     let paintStaleness() age the footer from the cache time, not from now. */
+  lastGood = { loc: loc, at: rec.at || 0 };
+  $("status").textContent = "ok · cache";
+  $("status").className = "ok";
+  try { paintStaleness(); } catch (e) { /* ignore */ }
+  $("boot").classList.add("hide");
+  bootPainted = true;
+  return true;
 }
 
 const THEMES = ["dark", "light", "auto"];
@@ -1796,6 +1865,7 @@ async function safeRefresh(force) {
   retryTimer = setTimeout(function () { retryTimer = 0; safeRefresh(true); }, delay);
 }
 
+bootFromCache();   // paint the last good panel now; the cycle below corrects it
 safeRefresh();
 setInterval(safeRefresh, CONFIG.refreshMinutes * 60 * 1000);
 
