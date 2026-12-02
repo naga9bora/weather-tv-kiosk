@@ -1461,19 +1461,37 @@ const isActive = hour24 === nextHour;
   $("hourly").innerHTML = html;
 }
 
+/* The banner carries a live countdown, so keep the static part and repaint it
+   from the 30 s housekeeping tick instead of only on a 10-minute refresh. */
+let warnState = null;
 function renderWarnings(list) {
-  if (!list.length) { $("warn").classList.remove("show"); return; }
+  if (!list || !list.length) { warnState = null; $("warn").classList.remove("show"); return; }
   const w = list[0];
   const title = w.heading_bm || w.heading_en || (w.warning_issue && (w.warning_issue.title_bm || w.warning_issue.title_en)) || "Amaran cuaca";
   const until = w.valid_to ? new Date(w.valid_to).toLocaleString("en-GB", { timeZone: TZ, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  const validTo = w.valid_to ? Date.parse(w.valid_to) : 0;
+  warnState = {
+    base: title + (until ? ` — sah sehingga ${until}` : ""),
+    validTo: isFinite(validTo) ? validTo : 0
+  };
+  paintWarnings();
+}
+
+function paintWarnings() {
+  if (!warnState) return;
+  const left = warnState.validTo ? warnState.validTo - Date.now() : null;
+  if (left !== null && left <= 0) {   // expired: drop the banner now, not 10 min later
+    warnState = null;
+    $("warn").classList.remove("show");
+    return;
+  }
   let extra = "";
-  if (w.valid_to) {
-    const abs = Math.max(0, Date.parse(w.valid_to) - Date.now());
-    const rh = Math.floor(abs / 3600000);
-    const rm = Math.floor((abs % 3600000) / 60000);
+  if (left !== null) {
+    const rh = Math.floor(left / 3600000);
+    const rm = Math.floor((left % 3600000) / 60000);
     extra = " — berakhir dalam " + (rh > 0 ? rh + " jam " : "") + rm + " min";
   }
-  $("warnTxt").textContent = title + (until ? ` — sah sehingga ${until}` : "") + extra;
+  $("warnTxt").textContent = warnState.base + extra;
   $("warn").classList.add("show");
 }
 
@@ -1522,6 +1540,7 @@ function setResolution() {
   }
 }
 
+let clockFmt = null, lastDayKey = "";
 function tickClock() {
   // Some hosts (the Genymotion Cloud web player, an embedded iframe, a TV
   // firmware that resizes the surface) change the viewport without firing a
@@ -1529,12 +1548,22 @@ function tickClock() {
   // clock/header off the top. Re-fit whenever the reported size drifts.
   if (window.innerWidth !== lastVW || window.innerHeight !== lastVH) setVh();
   const now = new Date();
-  $("clock").textContent = now.toLocaleTimeString("en-GB", {
-    timeZone: TZ, hour: "2-digit", minute: "2-digit",
-    second: "2-digit"   // always show seconds; was: CONFIG.showSeconds ? "2-digit" : undefined
-  });
-  const d = dateFromYmd(ymdTZ(now));
-  $("today").textContent = DAY_LONG[d.getDay()] + ", " + d.getDate() + " " + MONTH_LONG[d.getMonth()] + " " + d.getFullYear();
+  // Cache the formatter: this runs every second for years on a lobby panel.
+  if (!clockFmt) {
+    clockFmt = new Intl.DateTimeFormat("en-GB", {
+      timeZone: TZ, hour: "2-digit", minute: "2-digit", second: "2-digit"
+    });
+  }
+  const t = clockFmt.format(now);
+  const clk = $("clock");
+  if (clk.textContent !== t) clk.textContent = t;
+  // The date changes once a day; don't rewrite that node 86,400 times a day.
+  const day = ymdTZ(now);
+  if (day !== lastDayKey) {
+    lastDayKey = day;
+    const d = dateFromYmd(day);
+    $("today").textContent = DAY_LONG[d.getDay()] + ", " + d.getDate() + " " + MONTH_LONG[d.getMonth()] + " " + d.getFullYear();
+  }
 }
 
 /* =====================================================================
@@ -1553,7 +1582,7 @@ async function refresh() {
 
   if (!loc) {
     $("bootMsg").innerHTML = `<div class="err">Tidak dapat menentukan lokasi.<br>Tetapkan CONFIG.manual dalam index.html.</div>`;
-    return;
+    return false;
   }
 
   let om = null, obs = null, owm = null, owmFc = null, rows = [], warns = [], nowc = null;
@@ -1587,11 +1616,21 @@ async function refresh() {
   // 60-minute rain nowcast (Tomorrow.io) for the radar card's outlook line
   fetchTasks.push(fetchNowcast(loc).then(x => nowc = x).catch(() => {}));
   fetchTasks.push(fetchMetForecast(loc).then(x => rows = x).catch(e => errors.push("forecast: " + e.message)));
-  jget("https://api.data.gov.my/weather/warning?limit=50", {}, 12000)
-    .then(x => warns = pickWarnings(x, loc.region)).catch(() => {});
+  /* Warnings must be awaited with the rest: rendering the banner while this
+     promise was still open showed no AMARAN row (and beacon reported 0)
+     whenever the weather calls happened to finish first. */
+  fetchTasks.push(
+    jget("https://api.data.gov.my/weather/warning?limit=50", {}, 12000)
+      .then(x => { warns = pickWarnings(x, loc.region); })
+      .catch(() => {})
+  );
   await Promise.all(fetchTasks);
 
-  fetchHaze(loc).then(hz => renderHaze(hz)).catch(() => renderHaze(null));
+  /* Keep the last good IPU instead of hiding the card when the source blips:
+     a missing card leaves a hole in the left column. */
+  withCache("haze", loc, () => fetchHaze(loc))
+    .then(r => renderHaze(r.value))
+    .catch(() => renderHaze(null));
   /* A fresh airport observation outranks the model for "now": the model's
      point value is often 2-3 C cold and invents drizzle the METAR denies.
      110 min covers stations that report hourly plus the publication lag; the
@@ -1662,7 +1701,9 @@ async function refresh() {
   modelBadge.textContent = "model: " + (MODEL_LABEL[preferredModel] || "auto");
   modelBadge.onclick = function () {
     try { localStorage.setItem("weatherModel", nextModel); } catch (e) { /* ignore */ }
-    refresh();   // re-render in place — no page reload needed, much faster
+    // Re-render in place (no reload). Forced: the user asked for this cycle,
+    // so the 2-minute freshness guard must not swallow it.
+    safeRefresh(true);
   };
 
   if (anyOk) {
@@ -1686,6 +1727,7 @@ async function refresh() {
     status: statusMsg,
     errors
   });
+  return anyOk;
 }
 
 const THEMES = ["dark", "light", "auto"];
@@ -1729,9 +1771,29 @@ tickClock();
 setInterval(tickClock, 1000);
 window.addEventListener("resize", setVh);
 
-let lastRefreshAt = 0;
-async function safeRefresh() {
-  try { await refresh(); } finally { lastRefreshAt = Date.now(); }
+let lastRefreshAt = 0, refreshing = false, failRetry = 0, retryTimer = 0, pendingForce = false;
+/* One refresh at a time: the 10-minute interval, the visibility wake, the 60 s
+   watchdog and the model button could previously overlap and multiply upstream
+   calls (Tomorrow.io's free tier is 25 calls/h) for no benefit. */
+async function safeRefresh(force) {
+  if (refreshing) { if (force) pendingForce = true; return; }
+  if (!force && lastRefreshAt && Date.now() - lastRefreshAt < 2 * 60 * 1000) return;
+  refreshing = true;
+  let ok = false;
+  try { ok = await refresh(); } catch (e) { ok = false; }
+  finally { refreshing = false; lastRefreshAt = Date.now(); }
+  if (ok) {
+    failRetry = 0;
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = 0; }
+  }
+  // A model/theme click during a cycle gets its own cycle as soon as this ends.
+  if (pendingForce) { pendingForce = false; return safeRefresh(true); }
+  if (ok) return;
+  /* Nothing rendered at all: retry soon instead of leaving the panel on the
+     boot/error screen until the next 10-minute cycle. Backs off to 5 min. */
+  if (retryTimer) return;
+  const delay = Math.min(60 * 1000 * Math.pow(2, failRetry++), 5 * 60 * 1000);
+  retryTimer = setTimeout(function () { retryTimer = 0; safeRefresh(true); }, delay);
 }
 
 safeRefresh();
@@ -1863,6 +1925,7 @@ function healthPing(ok) {
 setInterval(function () {
   try { applyNightDim(); } catch (e) { /* ignore */ }
   try { paintStaleness(); } catch (e) { /* ignore */ }
+  try { paintWarnings(); } catch (e) { /* ignore */ }
   try { beat(); } catch (e) { /* ignore */ }
   // Drop a stale rain outlook: keeps the line through a transient upstream
   // failure, but never shows a 40-minute-old "hujan ±12 min lagi".

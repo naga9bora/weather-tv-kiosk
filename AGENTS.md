@@ -117,10 +117,17 @@ outside the viewport; run it after any layout change.
 - Refresh every 10 min. Forecast comes from MET Malaysia
   (`api.data.gov.my`, keyless); current conditions prefer a fresh NOAA METAR
   (< 110 min), then Open-Meteo, then OpenWeatherMap.
+- `safeRefresh()` is the only entry point: one cycle at a time, a 2-minute
+  freshness guard on non-forced calls, and a 60 s → 5 min backoff retry when a
+  cycle rendered nothing. A forced call made mid-cycle runs right after it.
 - 60-minute rain outlook is Tomorrow.io only, via `/api/nowcast`; free tier is
   25 calls/h (the kiosk uses ~6). A failure keeps the previous line.
-- Last-good cache (`CACHE_TTL_MS`, 12 h) covers current, METAR and forecast rows
-  in memory + `localStorage`. Cached data keeps its original timestamps.
+- Last-good cache (`CACHE_TTL_MS`, 12 h) covers current, METAR, forecast rows
+  and air quality (IPU) in memory + `localStorage`. Cached data keeps its
+  original timestamps.
+- Warnings are awaited with the rest of the cycle (a race used to hide the
+  banner) and their "berakhir dalam" countdown is repainted by the 30 s
+  housekeeping tick; an expired warning hides itself.
 - Footer status is three-state: `ok`, `ok · cache`, and `ralat` only when
   nothing rendered at all. Do not reintroduce per-source error strings.
 - Staleness: amber `basi N min` after 20 min, red after 45.
