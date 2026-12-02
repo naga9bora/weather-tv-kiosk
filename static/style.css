@@ -459,6 +459,10 @@ button.model-btn:hover, button.model-btn:focus {
   transition: opacity .5s ease;
 }
 #boot.hide { opacity: 0; pointer-events: none; }
+/* opacity:0 does not stop a CSS animation. Without this the spinner kept
+   rotating at 60 fps behind the invisible overlay for the whole uptime of the
+   panel - a permanent compositor wake-up on a 24/7 box. */
+#boot.hide .spin { animation: none; }
 #boot .spin {
   width: 34px; height: 34px; border-radius: 50%;
   border: 3px solid var(--ov12); border-top-color: var(--accent);
