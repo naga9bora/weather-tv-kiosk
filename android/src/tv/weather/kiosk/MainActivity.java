@@ -308,6 +308,20 @@ public class MainActivity extends Activity {
             @Override
             @JavascriptInterface
             public void requestExit() {
+                // WebView/Activity methods must run on the main thread; the JS
+                // bridge delivers @JavascriptInterface calls on its own (JavaBridge)
+                // looper, which made moveTaskToBack() throw off-thread.
+                if (Looper.myLooper() != Looper.getMainLooper()) {
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() { requestExitInternal(); }
+                    });
+                    return;
+                }
+                requestExitInternal();
+            }
+
+            private void requestExitInternal() {
                 if (!originOk()) {
                     Log.w(TAG, "requestExit ignored: unexpected origin " +
                             (web == null ? "null" : web.getUrl()));
@@ -319,6 +333,21 @@ public class MainActivity extends Activity {
             @Override
             @JavascriptInterface
             public void beat() {
+                // Same rule for the beat: WebView.getUrl() (inside originOk) must
+                // run on the main thread. Called on JavaBridge before, it threw
+                // "A WebView method was called on thread 'JavaBridge'" and the
+                // liveness beat never registered, so the watchdog fell back.
+                if (Looper.myLooper() != Looper.getMainLooper()) {
+                    ui.post(new Runnable() {
+                        @Override
+                        public void run() { beatInternal(); }
+                    });
+                    return;
+                }
+                beatInternal();
+            }
+
+            private void beatInternal() {
                 if (!originOk()) {
                     Log.w(TAG, "beat ignored: unexpected origin " +
                             (web == null ? "null" : web.getUrl()));

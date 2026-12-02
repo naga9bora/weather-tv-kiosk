@@ -194,6 +194,12 @@ centres its content - never leave a half-empty column behind.
   "trust everything" override. If another upstream renews onto a newer root,
   pin it the same way; check with `emulator -accel-check` + a real APK install
   rather than trusting the desktop browser, which fetches intermediates.
+- The WebView `JavaBridge` thread invokes `@JavascriptInterface` methods on the
+  host; every WebView method and Activity method they touch must run on the main
+  looper. Callbacks doing `web.getUrl()` / `moveTaskToBack()` directly from the
+  bridge thread throw "A WebView method was called on thread 'JavaBridge'", which
+  killed the liveness beat and put the watchdog into a fallback-reload loop. Marshal
+  via the main-thread `Handler` before touching the WebView.
 
 - `adb push`/`install` fail on paths containing spaces; stage files in
   `%TEMP%` first. Example device id: `192.0.2.10:5555` (documentation range).
