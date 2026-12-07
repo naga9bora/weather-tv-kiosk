@@ -6,6 +6,12 @@ once installed.
 
 ![The kiosk running on a 1280x720 TV](docs/kiosk.png)
 
+**Live demo:** <https://naga9bora.github.io/weather-tv-kiosk/> — the same page on
+GitHub Pages, using a public Kuala Lumpur location and keyless public
+endpoints. GitHub Pages cannot run the shell's proxy, so the air-quality card
+shows an Open-Meteo US AQI estimate (`IPU · ANGGARAN`), not the official JAS
+reading.
+
 ## What it shows
 
 - **Header** — place, date and a live clock.
@@ -31,6 +37,16 @@ python app.py        # then open http://127.0.0.1:8080
 Python 3 only. It serves the built page and the same `/api/*` proxies the app
 uses, so what you see here is what the TV shows. Rebuild the page first with
 `python tools\build_html.py` if you changed anything in `static/`.
+
+The GitHub Pages copy is a separate, static build:
+
+```powershell
+python tools\build_demo.py
+```
+
+That writes `docs/index.html` (committed). Point GitHub Pages at **main /docs**;
+rebuild and commit it whenever `static/` changes. It never reads
+`kiosk.local.json`, so the demo cannot leak a home district.
 
 ## Put it on a TV box
 
@@ -166,9 +182,10 @@ weather-tv/
   static/            the page: index.html (logic + CONFIG), style.css, vendor/
   data/              MET district ids and coordinates
   android/           the kiosk app (Java, manifest, icons)
-  tools/             build, find_location, smoke, cdp
+  tools/             build, build_demo, find_location, smoke, cdp
   scripts/           install, update-page, uninstall
   app.py             local preview server with the same proxies
+  docs/              README screenshots + the generated GitHub Pages demo
   dist/              built page and APK (git-ignored)
 ```
 

@@ -1,0 +1,12 @@
+/* GitHub Pages demo only — not part of the TV page. */
+
+/* The TV hides the pointer; a desktop demo needs it back. */
+body { cursor: default; }
+
+/* The demo badge in the footer links back to the repository. */
+.demoBadge {
+  color: var(--accent);
+  border-color: rgba(110,195,255,.45);
+  text-decoration: none;
+}
+.demoBadge:hover { background: rgba(110,195,255,.12); }

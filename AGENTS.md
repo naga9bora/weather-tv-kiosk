@@ -16,11 +16,13 @@ A 1280x720 WebView kiosk on an Android TV box, plus the shell that hosts it.
 | `static/vendor/leaflet.*` | Vendored Leaflet 1.9.4, inlined too. |
 | `android/` | The shipping app: `MainActivity`, manifest, icons. Built without Gradle. |
 | `tools/build_html.py` | `static/` + `data/locations.json` + `kiosk.local.json` -> `dist/index.html`. |
+| `tools/build_demo.py` | The same page + `tools/demo_shim.js` -> `docs/index.html` for GitHub Pages. |
 | `tools/build_apk.py` | `dist/index.html` + `android/` + local keys -> signed APK. |
 | `scripts/update-page.ps1` | Push a new page, keep `.bak`, restart. No APK rebuild. |
 | `scripts/install.ps1` | Install the APK and grant the autostart app-op. |
 | `app.py` | Local preview server with the same `/api/*` routes as the shell. |
 | `data/locations.json` | 440 MET districts, 277 with coordinates. Public data. |
+| `docs/index.html` | Generated Pages demo. Never hand-edit; `tools/build_demo.py` owns it. |
 | `docs/kiosk.png` | README screenshot, captured from the real device. |
 | `native/` | A separate, older Gradle app. **Not** what ships. Do not wire it into the build. |
 
@@ -77,6 +79,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Device $env:KIOS
 
 # local preview with the same proxies
 python app.py                      # http://127.0.0.1:8080
+
+# rebuild the committed GitHub Pages demo
+python tools\build_demo.py         # -> docs/index.html
 
 # one-command health check (8 assertions)
 python tools\smoke.py --device $env:KIOSK_DEVICE
@@ -180,6 +185,10 @@ centres its content - never leave a half-empty column behind.
   SHA until it garbage-collects — rotate the keys if you want certainty.
 - `app.py` listens on `127.0.0.1` by default and proxies the keys; only bind
   `0.0.0.0` on a network you trust.
+- The Pages demo (`tools/build_demo.py`) deliberately ignores `kiosk.local.json`:
+  it pins public Kuala Lumpur and maps `/api/*` to keyless endpoints in
+  `tools/demo_shim.js`. Keep it keyless and public-location only; it is not
+  shipped to the TV.
 - `build_apk.py --allow-keyless` builds without keys; the default still fails on
   a missing key.
 

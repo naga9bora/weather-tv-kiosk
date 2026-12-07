@@ -9,15 +9,24 @@ TPL = os.path.join(ROOT, "static", "index.html")
 OUT = os.path.join(ROOT, "dist", "index.html")
 
 
-def main():
+def compact_locations():
     # utf-8-sig: files edited with Notepad/PowerShell often start with a BOM.
     locs = json.load(open(os.path.join(ROOT, "data", "locations.json"), encoding="utf-8-sig"))
 
     # Keep the payload small: id, name and coords only; drop unresolved entries.
-    compact = [
+    return [
         {"id": l["id"], "name": l["name"], "lat": l["lat"], "lon": l["lon"]}
         for l in locs if l.get("lat") is not None
     ]
+
+
+def render(manual=None, metar=None, haze_station="", locations=None):
+    """Build the page and return (html, location_count).
+
+    `manual`, `metar` and `haze_station` are the private kiosk.local.json
+    overrides. The GitHub Pages demo calls this with its own public values.
+    """
+    compact = locations if locations is not None else compact_locations()
 
     tpl = open(TPL, encoding="utf-8").read()
 
@@ -53,14 +62,31 @@ def main():
     # {"manual": {...}, "metar": "EGLL", "hazeStation": "..."}; without it the
     # page falls back to ISP/GPS, skips the METAR station and picks the nearest
     # air-quality station by coordinates.
-    placeholders = {
-        "/*__MANUAL__*/null": "manual",
-        "/*__METAR__*/null": "metar",
-        '/*__HAZE__*/""': "hazeStation",
-    }
-    for marker, key in placeholders.items():
+    placeholders = [
+        ("/*__MANUAL__*/null", manual, "null"),
+        ("/*__METAR__*/null", metar, "null"),
+        ('/*__HAZE__*/""', haze_station, '""'),
+    ]
+    for marker, value, empty in placeholders:
         if marker not in html:
             raise SystemExit(f"placeholder {marker!r} not found in {TPL}")
+        if value:
+            injected = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+        else:
+            injected = empty
+        html = html.replace(marker, injected)
+
+    return html, len(compact)
+
+
+def write(out, html, count):
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(html)
+    print(f"wrote {out}  ({len(html)/1024:.0f} KB, {count} locations)")
+
+
+def main():
     local = os.path.join(ROOT, "kiosk.local.json")
     cfg = {}
     try:
@@ -68,21 +94,12 @@ def main():
             cfg = json.load(f)
     except (IOError, OSError, ValueError):
         pass
-    for marker, key in placeholders.items():
-        value = cfg.get(key)
-        if key == "hazeStation":
-            injected = json.dumps(value or "", ensure_ascii=False)
-        elif value:
-            injected = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-        else:
-            injected = "null"
-        html = html.replace(marker, injected)
-
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w", encoding="utf-8") as f:
-        f.write(html)
-
-    print(f"wrote {OUT}  ({len(html)/1024:.0f} KB, {len(compact)} locations)")
+    html, count = render(
+        manual=cfg.get("manual"),
+        metar=cfg.get("metar"),
+        haze_station=cfg.get("hazeStation") or "",
+    )
+    write(OUT, html, count)
 
 
 if __name__ == "__main__":
