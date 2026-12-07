@@ -6,11 +6,8 @@ once installed.
 
 ![The kiosk running on a 1280x720 TV](docs/kiosk.png)
 
-**Live demo:** <https://naga9bora.github.io/weather-tv-kiosk/> — the same page on
-GitHub Pages, using a public Kuala Lumpur location and keyless public
-endpoints. GitHub Pages cannot run the shell's proxy, so the air-quality card
-shows an Open-Meteo US AQI estimate (`IPU · ANGGARAN`), not the official JAS
-reading.
+**Live demo:** <https://naga9bora.github.io/weather-tv-kiosk/> — static build for
+Kuala Lumpur; the IPU is an Open-Meteo estimate.
 
 ## What it shows
 
