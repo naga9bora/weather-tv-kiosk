@@ -86,8 +86,17 @@ keys and location are not swept into a cloud backup.
 `android/res/xml/network_security_config.xml` permits cleartext for one host
 only: the local fake origin `weather.local`, which `MainActivity` answers in
 `shouldInterceptRequest()`. Every outbound request is HTTPS. The same file pins
-`GlobalSign Root E46` for `eqms.doe.gov.my` only, because the box's Android 10
-CA store predates that root; no other host gets the extra anchor.
+`GlobalSign Root E46` for `eqmp.doe.gov.my` and `eqms.doe.gov.my` only, because
+the box's Android 10 CA store predates that root; no other host gets the extra
+anchor.
+
+Every upstream host the kiosk talks to is additionally pinned with a
+`<pin-set>` (leaf plus an intermediate/backup pin) in the same file, so a
+CA-compromised or CA-rotating chain cannot MITM the weather feed even though the
+CA store is frozen and the panel otherwise relies on it. The set is enforced by
+the Android network security config, which covers `HttpsURLConnection` and
+WebView traffic. Hosts that only needed a custom CA (JAS) keep it, and are pinned
+as well.
 
 ### 🚪 Boot receiver
 

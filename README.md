@@ -178,6 +178,10 @@ Find an id with `python tools\find_location.py kuala`. The same file can carry
   (amber) and 45 min (red), or `ralat` only when nothing rendered at all.
 - **A dead source degrades, it does not blank.** The last good value stays for
   up to 12 h, and the radar keeps its previous frame.
+- **Every upstream host is pinned.** All hosts the kiosk talks to carry a
+  `<pin-set>` (leaf + intermediate/backup) in `android/res/xml/network_security_config.xml`,
+  so a compromised or rogue CA cannot MITM the weather feed. HTTPS-only is the
+  first gate; the pin-set is the second.
 - **An empty radar is not "no rain".** If a frame's rain tiles all fail (or none
   arrive in 10 s), the previous frame stays; with no previous frame the card
   hides itself, because a basemap with no rain layer reads as clear skies.

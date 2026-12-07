@@ -4,6 +4,14 @@
   which MainActivity intercepts in shouldInterceptRequest(); that one host needs
   cleartext. Every other destination (weather APIs, tiles, geolocation) must use
   HTTPS, so a stray http:// URL cannot silently downgrade.
+
+  Every upstream host the kiosk talks to is pinned with a <pin-set> on top of the
+  system CA store, so a CA-compromised or CA-rotating chain cannot MITM the
+  weather feed. Each set holds the current chain (leaf plus intermediate, the
+  second acting as a backup pin) for the host it covers.
+
+  eqmp.doe.gov.my and eqms.doe.gov.my additionally trust the GlobalSign E46 anchor
+  for the JAS air-quality feed, and are pinned as well.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
@@ -11,21 +19,132 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">weather.local</domain>
+
+    <domain-config>
+        <domain>api.data.gov.my</domain>
+        <pin-set>
+            <pin digest="SHA-256">okdKRl0BW7lNe3m+zXpkiTbGVyJfTgM58o2JezvmVY8=</pin>
+            <pin digest="SHA-256">brzvtCELCIZUo4sD/qPX0ccRtPsd3DY6RfmxpOU9oB4=</pin>
+        </pin-set>
     </domain-config>
-    <!--
-      eqms.doe.gov.my renewed onto "GlobalSign Root E46", which is not in the
-      Android 10 system store (the box cannot be updated). Without this the IPU
-      fetch fails with "Trust anchor not found" and the card is silently served
-      from cache forever. The anchor is scoped to this one host; every other
-      destination still uses only the system store.
-    -->
-    <domain-config cleartextTrafficPermitted="false">
-        <domain includeSubdomains="false">eqms.doe.gov.my</domain>
+
+    <domain-config>
+        <domain>api.met.gov.my</domain>
+        <pin-set>
+            <pin digest="SHA-256">EaKRft5UnRL81dIgdrPqw6P/WusspkU9KKE5b33wUGk=</pin>
+            <pin digest="SHA-256">nZ4QsWxivBcuuFkI8dXgfa0Pb2o1sjZ8hKx6h+729xw=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>api.open-meteo.com</domain>
+        <pin-set>
+            <pin digest="SHA-256">Gg6L3gx30gaD0yG5WlAQ6huU/IvkVG+gkG0Bp3e2VjY=</pin>
+            <pin digest="SHA-256">LoMHBotttiDko50Gi13uXW71eIy7LAttI+rYT8wXF4w=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>api.openweathermap.org</domain>
+        <pin-set>
+            <pin digest="SHA-256">2rABlvP8a/45fRdYlmvSYEWrgBZyNampT8AqVpcPMtk=</pin>
+            <pin digest="SHA-256">KqkYYX5LYAYP7XGemqzbtPPIA8x7BS/BbOIcAXf3j2k=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>api.rainviewer.com</domain>
+        <pin-set>
+            <pin digest="SHA-256">LT1upuR2rn+5cn9QHT/C01jImfyaZOyxRgzKJq78Q7g=</pin>
+            <pin digest="SHA-256">brzvtCELCIZUo4sD/qPX0ccRtPsd3DY6RfmxpOU9oB4=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>api.tomorrow.io</domain>
+        <pin-set>
+            <pin digest="SHA-256">WaSXfG+y178JYsHoL6fLAiBJOADgeERMlrvrm2i+GFQ=</pin>
+            <pin digest="SHA-256">kIdp6NNEd8wsugYyyIYFsi1ylMCED3hZbSR8ZFsa/A4=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>aviationweather.gov</domain>
+        <pin-set>
+            <pin digest="SHA-256">+JVMfqFHhogZ4tLkObxY+VhlQwBPaU5KQeON6A107fE=</pin>
+            <pin digest="SHA-256">SDG5orEv8iX6MNenIAxa8nQFNpROB/6+llsZdXHZNqs=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>server.arcgisonline.com</domain>
+        <pin-set>
+            <pin digest="SHA-256">MhWg5fjiI70ZguafrukF/anrYYOvc4m2rOizU2cW0sE=</pin>
+            <pin digest="SHA-256">Wec45nQiFwKvHtuHxSAMGkt19k+uPSw9JlEkxhvYPHk=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>tilecache.rainviewer.com</domain>
+        <pin-set>
+            <pin digest="SHA-256">LT1upuR2rn+5cn9QHT/C01jImfyaZOyxRgzKJq78Q7g=</pin>
+            <pin digest="SHA-256">brzvtCELCIZUo4sD/qPX0ccRtPsd3DY6RfmxpOU9oB4=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>tile.openstreetmap.org</domain>
+        <pin-set>
+            <pin digest="SHA-256">rpeYFChkD0xA4pCl9gW9vIfQuxhTro+fo+/vnpnO8Uk=</pin>
+            <pin digest="SHA-256">5MB5SbxMyIMh/l2doCTsyiYuPz8FIANpZ7Ewx516rV0=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>a.basemaps.cartocdn.com</domain>
+        <pin-set>
+            <pin digest="SHA-256">HNjp0f6spS165eHMkxg32wqdehp/c6OphqIw90v1LK4=</pin>
+            <pin digest="SHA-256">nWN7PSep5XDQdge5zK24CnCRXHr3KvzhKEGxsdqCX9E=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>ipinfo.io</domain>
+        <pin-set>
+            <pin digest="SHA-256">cpe+WtdPrHNfU3YbTL6DFFB2bmwLyzPoAqDSXxGZcRc=</pin>
+            <pin digest="SHA-256">LoMHBotttiDko50Gi13uXW71eIy7LAttI+rYT8wXF4w=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>ipwho.is</domain>
+        <pin-set>
+            <pin digest="SHA-256">fNBJ+1IBpEtsrLTEY8kaqRTPdWzOTrSVBl3hfZt0mc4=</pin>
+            <pin digest="SHA-256">kIdp6NNEd8wsugYyyIYFsi1ylMCED3hZbSR8ZFsa/A4=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>eqmp.doe.gov.my</domain>
         <trust-anchors>
             <certificates src="system" />
             <certificates src="@raw/globalsign_root_e46" />
         </trust-anchors>
+        <pin-set>
+            <pin digest="SHA-256">7GDK+hyHCMbLq0bLnRL3/0/adO0YAy3i9jtSNV5iqVw=</pin>
+            <pin digest="SHA-256">l9l5rsCxnWfS7st1kW3EqURDe6gYtprAmX8et0XpFIA=</pin>
+        </pin-set>
+    </domain-config>
+
+    <domain-config>
+        <domain>eqms.doe.gov.my</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/globalsign_root_e46" />
+        </trust-anchors>
+        <pin-set>
+            <pin digest="SHA-256">7GDK+hyHCMbLq0bLnRL3/0/adO0YAy3i9jtSNV5iqVw=</pin>
+            <pin digest="SHA-256">l9l5rsCxnWfS7st1kW3EqURDe6gYtprAmX8et0XpFIA=</pin>
+        </pin-set>
     </domain-config>
 </network-security-config>

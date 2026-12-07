@@ -254,6 +254,12 @@ The repository is **public**. Treat every diff as published.
   override. If another upstream renews onto a newer root, pin it the same way;
   check with `emulator -accel-check` + a real APK install rather than trusting
   the desktop browser, which fetches intermediates.
+- **Every upstream host is pinned.** All hosts the kiosk fetches carry a
+  `<pin-set>` (leaf plus an intermediate/backup pin) in
+  `network_security_config.xml`, not just the CA store. That is what turns "the
+  CA store might miss a future root" into "the panel cannot be fed through a
+  rogue CA at all". The pin-set applies to WebView traffic too, not just
+  `HttpsURLConnection`.
 - **The bridge thread is not the UI thread.** The WebView `JavaBridge` thread
   invokes `@JavascriptInterface` methods on the host; every WebView method and
   Activity method they touch must run on the main looper. Callbacks doing
