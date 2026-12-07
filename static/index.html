@@ -612,7 +612,11 @@ const RADAR_VIEW = {
   sem:  { center: [3.9, 102.1], zoom: 6 },
   east: { center: [4.3, 114.3], zoom: 6 }
 };
-let radarMap = null, radarBase = null, radarLabels = null, radarLayer = null, radarFramePath = null, radarRegionCur = null, radarBaseIdx = 0;
+let radarMap = null, radarBase = null, radarLabels = null, radarLayer = null, radarFramePath = null, radarFrameTime = 0, radarRegionCur = null, radarBaseIdx = 0;
+/* Rain tiles that actually loaded for the current radarLayer. Zero after a
+   full tile outage; loadRadar() falls back to the previous frame or hides the
+   card rather than show an empty map. */
+let radarTilesOk = 0;
 
 /* Basemap candidates, most preferred first. CARTO Dark Matter needs a free
  * basemap key; the shell proxies its tiles (/api/basemap/...) so no key sits in
@@ -742,19 +746,67 @@ function loadRadar() {
       const frame = past[past.length - 1];
       const url = "/api/rainviewer/tile?f=" + encodeURIComponent(frame.path) + "&z={z}&x={x}&y={y}";
       if (radarLayer && radarFramePath === frame.path) {
-        setRadarTime(frame.time);
-        showRadarCard(true);
+        // Same frame: only show it if its rain tiles actually arrived.
+        if (radarTilesOk > 0) { setRadarTime(radarFrameTime || frame.time); showRadarCard(true); }
+        else { setRadarTime(0); showRadarCard(false); }
         return;
       }
-      if (radarLayer) { try { map.removeLayer(radarLayer); } catch (e) {} }
-      radarLayer = L.tileLayer(url, { tileSize: 256, opacity: 0.72, pane: "overlayPane" });
-      radarLayer.on("load", function () { showRadarCard(true); });
-      radarLayer.addTo(map);
+      const prevLayer = radarLayer, prevPath = radarFramePath;
+      const prevTilesOk = radarTilesOk, prevTime = radarFrameTime;
+      const layer = L.tileLayer(url, { tileSize: 256, opacity: 0.72, pane: "overlayPane" });
+      radarLayer = layer;
       radarFramePath = frame.path;
+      radarFrameTime = frame.time;
+      radarTilesOk = 0;
+      let droppedPrev = !prevLayer;
+      layer.on("tileload", function () {
+        radarTilesOk++;
+        /* Keep the old frame underneath until this one has a real tile, so a
+           failed refresh never blanks a radar that was working. */
+        if (!droppedPrev) {
+          droppedPrev = true;
+          try { map.removeLayer(prevLayer); } catch (e) {}
+        }
+      });
+      const fail = function () {
+        if (radarLayer !== layer) return;   // a newer frame already replaced this
+        try { map.removeLayer(layer); } catch (e) {}
+        if (prevLayer && prevTilesOk > 0) {
+          radarLayer = prevLayer;
+          radarFramePath = prevPath;
+          radarFrameTime = prevTime;
+          radarTilesOk = prevTilesOk;
+          setRadarTime(prevTime);
+          showRadarCard(true);
+          return;
+        }
+        if (prevLayer) { try { map.removeLayer(prevLayer); } catch (e) {} }
+        radarLayer = null;
+        radarFramePath = null;
+        radarFrameTime = 0;
+        radarTilesOk = 0;
+        setRadarTime(0);
+        showRadarCard(false);
+      };
+      layer.on("load", function () {
+        if (radarLayer !== layer) return;
+        /* The basemap can load while every rain tile 404s (dead tile cache or
+           proxy). An empty rain layer looks exactly like "no rain", so fall
+           back to the previous frame, or hide the card. */
+        if (radarTilesOk > 0) { showRadarCard(true); return; }
+        fail();
+      });
+      layer.addTo(map);
       setRadarTime(frame.time);
       // Show card even if some tiles lag; hide only if we never had anything.
-      if (!radarLayer._loaded) { showRadarCard(true); }
+      if (!layer._loaded) { showRadarCard(true); }
       setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 50);
+      /* If tile requests hang instead of failing, Leaflet never fires "load".
+         Give it 10 s, then apply the same rule. */
+      setTimeout(function () {
+        if (radarLayer !== layer || radarTilesOk > 0) return;
+        fail();
+      }, 10000);
     })
     .catch(function (e) {
       try { console.warn("radar load failed", e); } catch (x) {}
@@ -1733,6 +1785,12 @@ async function refresh() {
     statusMsg = bootPainted ? "ok · cache"
       : (first.startsWith("location") ? "ralat lokasi" : (first ? "ralat" : "tiada data"));
     if (!bootPainted && first && !first.startsWith("location")) console.warn("[kiosk] all sources failed:", errors);
+    /* A first visit with no network used to spin on "Mengenal pasti lokasi…"
+       forever: the overlay only hides when something renders. Say so instead,
+       and keep retrying (safeRefresh backs off 60 s -> 5 min). */
+    if (!bootPainted && !$("boot").classList.contains("hide")) {
+      $("bootMsg").innerHTML = "Tiada sambungan internet.<br>Mencuba semula…";
+    }
   } else {
     statusMsg = cached.length ? "ok · cache" : "ok";
     bootPainted = false;   // a real cycle landed; a later total failure is a real fault

@@ -139,6 +139,12 @@ page, never a frozen frame.
   (amber) and 45 min (red), or `ralat` only when nothing rendered at all.
 - **A dead source degrades, it does not blank.** The last good value stays for
   up to 12 h, and the radar keeps its previous frame.
+- **An empty radar is not "no rain".** If a frame's rain tiles all fail (or none
+  arrive in 10 s), the previous frame stays; with no previous frame the card
+  hides itself, because a basemap with no rain layer reads as clear skies.
+- **A first visit with no network says so.** With no cache to paint, the boot
+  screen shows `Tiada sambungan internet` and keeps retrying, instead of
+  spinning on "Mengenal pasti lokasi…" forever.
 - **A hidden card leaves no hole.** If the air-quality source dies entirely the
   card hides itself and the now card absorbs the freed space (content centred)
   instead of leaving a half-empty column behind.

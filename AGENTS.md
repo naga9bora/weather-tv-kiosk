@@ -129,6 +129,13 @@ centres its content - never leave a half-empty column behind.
   cycle rendered nothing. A forced call made mid-cycle runs right after it.
 - 60-minute rain outlook is Tomorrow.io only, via `/api/nowcast`; free tier is
   25 calls/h (the kiosk uses ~6). A failure keeps the previous line.
+- Radar tiles are counted (`radarTilesOk`). A new frame sits over the old one
+  and only replaces it once a `tileload` fires; if every rain tile fails (or
+  none arrive in 10 s), the old frame stays, or the card hides when there was
+  none. Never show a basemap-only radar: it reads as "no rain".
+- If the first cycle renders nothing and `bootFromCache()` painted nothing, the
+  boot overlay swaps `Mengenal pasti lokasi…` for `Tiada sambungan internet`
+  and keeps retrying. Never leave a first visit on an endless spinner.
 - Last-good cache (`CACHE_TTL_MS`, 12 h) covers current, METAR, forecast rows
   and air quality (IPU) in memory + `localStorage`. Cached data keeps its
   original timestamps.
