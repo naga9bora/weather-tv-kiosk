@@ -263,8 +263,8 @@ alive, the app fills the panel and nothing is clipped or overflowing. Exit code
 
 - [AGENTS.md](AGENTS.md) — working notes for contributors: hard constraints,
   build/deploy loop, layout invariants, secrets rules.
-- [SECURITY.md](SECURITY.md) — what is git-ignored and how to report a
-  vulnerability.
+- [SECURITY.md](SECURITY.md) — threat model, the defences that keep the keys
+  and location private, and how to report a vulnerability.
 - [LICENSE](LICENSE) — MIT.
 
 Not tracked (generated or private): `.sdk/`, `build/`, `dist/`,
