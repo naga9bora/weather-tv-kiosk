@@ -1,31 +1,68 @@
-# TV Weather Dashboard
+<div align="center">
 
-An always-on weather screen for an Android TV box. One fullscreen page, no
-menus, no login: it boots straight into the panel, heals itself, and needs no PC
-once installed.
+# 📺 TV Weather Dashboard
 
-![The kiosk running on a 1280x720 TV](docs/kiosk.png)
+**Built for the wall, not the wrist.** An always-on weather panel for an Android
+TV box: one page, no menus, no login, no touch. It boots straight into the
+forecast, heals itself, and keeps running when a feed dies.
 
-**Live demo:** <https://naga9bora.github.io/weather-tv-kiosk/> — static build for
-Kuala Lumpur; the IPU is an Open-Meteo estimate.
+[![Live demo](https://img.shields.io/badge/live%20demo-naga9bora.github.io-2ea44f?style=flat-square&logo=github&logoColor=white)](https://naga9bora.github.io/weather-tv-kiosk/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+![Python 3](https://img.shields.io/badge/python-3-3776AB?style=flat-square&logo=python&logoColor=white)
+![Android TV](https://img.shields.io/badge/Android-TV-3DDC84?style=flat-square&logo=android&logoColor=white)
+![WebView](https://img.shields.io/badge/WebView-Chrome%2074-4285F4?style=flat-square&logo=googlechrome&logoColor=white)
+![No Gradle](https://img.shields.io/badge/build-no%20Gradle-6DB33F?style=flat-square)
 
-## What it shows
+<img src="docs/kiosk.png" alt="The kiosk running on a 1280x720 TV" width="860">
 
-- **Header** — place, date and a live clock.
-- **Now** — temperature, feels-like, humidity, wind, rain, UV, sunrise/sunset.
-- **Air quality** — the IPU number and its band, with the station's reading
-  time (`cerapan HH:MM`, amber `basi N · HH:MM` once the reading is older than
-  three hours). The IPU carries no timestamp of its own, so a stopped upstream
+<sub>1280×720 · MET Malaysia district forecast · live radar · JAS air quality</sub>
+
+**[▶ Open the live demo](https://naga9bora.github.io/weather-tv-kiosk/)** — a
+static build for Kuala Lumpur. The IPU there is an Open-Meteo estimate.
+
+</div>
+
+---
+
+## 🧭 Contents
+
+- [✨ What it shows](#what)
+- [🚀 Try it on your PC](#try)
+- [📦 Put it on a TV box](#install)
+- [🔄 Update it later](#update)
+- [🛰️ Where the weather comes from](#sources)
+- [📍 How it picks your location](#location)
+- [🛡️ How it stays up](#resilience)
+- [⚙️ Settings](#settings)
+- [🧠 Good to know](#notes)
+- [🗂️ Project layout](#layout)
+- [🩺 Health check](#health)
+- [📚 Repository, docs and release builds](#docs)
+
+## <a id="what"></a>✨ What it shows
+
+One glanceable layout, no scrolling, no tabs:
+
+- 🕒 **Header** — place, date and a live clock.
+- 🌡️ **Now** — temperature, feels-like, humidity, wind, rain, UV,
+  sunrise/sunset.
+- 🫁 **Air quality** — the IPU number and its band, plus the station's reading
+  time (`cerapan HH:MM`; amber `basi N · HH:MM` once the reading is over three
+  hours old). The IPU carries no timestamp of its own, so a stopped upstream
   used to leave a reading that looked live forever.
-- **7-day forecast** — MET Malaysia's district forecast.
-- **Radar** — the latest RainViewer frame over a dark basemap, with a one-line
-  60-minute rain outlook underneath.
-- **Warnings** — a banner when MET issues an advisory for your state.
+- 📅 **7-day forecast** — MET Malaysia's district forecast.
+- 🌧️ **Radar** — the latest RainViewer frame over a dark basemap, with a
+  one-line 60-minute rain outlook underneath.
+- ⚠️ **Warnings** — a banner when MET issues an advisory for your state.
 
 Everything comes from free public sources. Three provider keys are optional; the
 panel renders without them (see [Optional keys](#optional-keys)).
 
-## Try it on your PC
+| 🧩 **1** | 🕒 **10 min** | 🛰️ **6** | 🩺 **8** | 🧱 **0** |
+|:--:|:--:|:--:|:--:|:--:|
+| self-contained page | refresh cycle | weather feeds | smoke checks | frameworks |
+
+## <a id="try"></a>🚀 Try it on your PC
 
 ```powershell
 python app.py        # then open http://127.0.0.1:8080
@@ -45,7 +82,7 @@ That writes `docs/index.html` (committed). Point GitHub Pages at **main /docs**;
 rebuild and commit it whenever `static/` changes. It never reads
 `kiosk.local.json`, so the demo cannot leak a home district.
 
-## Put it on a TV box
+## <a id="install"></a>📦 Put it on a TV box
 
 You need Python and a JDK on the PC. No Android Studio, no Gradle.
 
@@ -63,7 +100,7 @@ $env:KIOSK_DEVICE = "192.0.2.10:5555"
 The app starts itself after a reboot, keeps the screen on and swallows the BACK
 button. The device address is deliberately never stored in the repo.
 
-## Update it later
+## <a id="update"></a>🔄 Update it later
 
 The page lives on the TV as a normal file, so a content or style change does not
 need a new APK — about two seconds:
@@ -75,23 +112,25 @@ powershell -ExecutionPolicy Bypass -File .\scripts\update-page.ps1 -Device $env:
 
 Rebuild the APK only when something under `android/` changes.
 
-## Where the weather comes from
+## <a id="sources"></a>🛰️ Where the weather comes from
 
-| Piece | Source |
-|---|---|
-| 7-day forecast, warnings | **MET Malaysia** via `api.data.gov.my` — official data, no key |
-| Current conditions | **NOAA METAR** → Open-Meteo → OpenWeatherMap |
-| 60-minute rain outlook | **Tomorrow.io** (optional key) |
-| Radar | **RainViewer**, over a CARTO / Esri / OSM basemap |
-| Air quality | **JAS / APIMS** (`eqms.doe.my`) |
-| Location | `ipinfo.io` → `ipwho.is` |
+| Source | What it powers | Key |
+|---|---|---|
+| 🏛️ **MET Malaysia** (`api.data.gov.my`) | 7-day district forecast, warnings | — |
+| 🛬 **NOAA METAR** | ground-truth current conditions | — |
+| 🌤️ **Open-Meteo** | model current, hourly strip, daily fallback | — |
+| 🌧️ **RainViewer** | radar frames | — |
+| 🗺️ **CARTO / Esri / OSM** | radar basemap | CARTO optional |
+| 🫁 **JAS / APIMS** (`eqms.doe.my`) | IPU air quality | — |
+| ⛈️ **Tomorrow.io** | 60-minute rain outlook | optional |
+| 📍 **ipinfo.io → ipwho.is** | IP location fallback | — |
 
 MET also offers its own token API (`api.met.gov.my`, 1,000 requests/day). Put the
 token in `CONFIG.metToken` and the dashboard uses it directly instead of the
 public mirror. It is optional: the mirror already carries MET's own forecast and
 advisory text.
 
-### Optional keys
+### <a id="optional-keys"></a>🔑 Optional keys
 
 Tomorrow.io, OpenWeatherMap and CARTO each need a free key. They are read at
 build time from the environment (`TOMORROW_KEY`, `OWM_KEY`, `CARTO_KEY`) or from
@@ -106,7 +145,7 @@ repository. Without them the dashboard still renders: the nowcast line, the OWM
 fallback or the CARTO tiles are simply skipped. `app.py` binds to `127.0.0.1` by
 default because it proxies those keys.
 
-## How it picks your location
+## <a id="location"></a>📍 How it picks your location
 
 1. **Manual** (recommended for a fixed display) — put your district in
    `kiosk.local.json`; it is injected at build time and no permission is asked.
@@ -126,10 +165,10 @@ Find an id with `python tools\find_location.py kuala`. The same file can carry
 `metar` (an airport station for ground-truth observations) and `hazeStation`
 (an air-quality station name); both are optional.
 
-## How it stays up
+## <a id="resilience"></a>🛡️ How it stays up
 
-This is a lobby panel, so the rules are simple: never a hole, never a raw error
-page, never a frozen frame.
+> **Three rules, in order:** never a hole · never a raw error page · never a
+> frozen frame. Everything below is in service of those three.
 
 - **Live data, every 10 minutes.** One refresh at a time; if a cycle renders
   nothing at all it retries in 60 s instead of waiting for the next one.
@@ -154,9 +193,14 @@ page, never a frozen frame.
 - **Burn-in care.** The layout drifts 2 px every 30 min, the header blanks for
   30 s each hour, the screen dims 23:30–06:30 and the page reloads at 04:00.
 
-## Settings
+> **Why it looks paranoid:** every rule above exists because something broke
+> once. A CA rotation made the IPU card lie; a radar with no rain tiles read as
+> clear skies; a first boot with no Wi-Fi spun forever. The panel is boring on
+> purpose.
 
-| What | Where |
+## <a id="settings"></a>⚙️ Settings
+
+| ⚙️ What | 📍 Where |
 |---|---|
 | Location, METAR station, air-quality station | `kiosk.local.json` |
 | Theme, radar region, refresh interval, observation preference | `CONFIG` at the top of `static/index.html` |
@@ -166,9 +210,9 @@ The theme can also be changed on the device: click the `tema:` badge in the
 footer to cycle dark → light → auto. Set `radar: false` in `CONFIG` to hide the
 radar and show the 12-hour strip instead.
 
-![Light theme variant](docs/kiosk-light.png)
+![The same panel in light theme](docs/kiosk-light.png)
 
-## Things to know
+## <a id="notes"></a>🧠 Good to know
 
 - The forecast is for your **district**, not your street. That is a MET limit.
 - Warnings are matched by state, so a national advisory can appear even when
@@ -177,8 +221,17 @@ radar and show the 12-hour strip instead.
   phrases and keeps the original underneath.
 - The device WebView is Chrome 74. If you edit the page, avoid `clamp()`,
   `dvh`, flex `gap` and `??`.
+- The reference box is Android 10 at 1280×720. The layout is sized from
+  `window.innerHeight`, not fixed pixels.
 
-## Project layout
+### 🚫 What it deliberately is not
+
+- Not a phone app and not a touch UI — there is no pointer on the panel.
+- No account, no cloud, no analytics; the page only talks to the weather feeds.
+- No framework, no bundler, no npm.
+- No Gradle: the APK is assembled by a small Python script.
+
+## <a id="layout"></a>🗂️ Project layout
 
 ```
 weather-tv/
@@ -192,7 +245,7 @@ weather-tv/
   dist/              built page and APK (git-ignored)
 ```
 
-## Health check
+## <a id="health"></a>🩺 Health check
 
 ```powershell
 python tools\smoke.py                 # 8 assertions against the running app
@@ -204,22 +257,28 @@ error, the forecast has cards, the temperature is present, the Android bridge is
 alive, the app fills the panel and nothing is clipped or overflowing. Exit code
 1 means something needs attention.
 
-## Repository and docs
+## <a id="docs"></a>📚 Repository, docs and release builds
 
 <https://github.com/naga9bora/weather-tv-kiosk>
 
-- `AGENTS.md` — working notes for contributors: hard constraints, build/deploy
-  loop, layout invariants, secrets rules.
-- `SECURITY.md` — what is git-ignored and how to report a vulnerability.
-- `LICENSE` — MIT.
+- [AGENTS.md](AGENTS.md) — working notes for contributors: hard constraints,
+  build/deploy loop, layout invariants, secrets rules.
+- [SECURITY.md](SECURITY.md) — what is git-ignored and how to report a
+  vulnerability.
+- [LICENSE](LICENSE) — MIT.
 
 Not tracked (generated or private): `.sdk/`, `build/`, `dist/`,
 `android/assets/`, `cache/`, `keys.local.json`, `kiosk.local.json`.
 
-### Release builds
+### 🏷️ Release builds
 
 The default APK is signed with a shared debug key, which is fine for one device
 you control. For distribution use `python tools\build_apk.py --release`: it
 creates a private keystore in `.sdk/` on first run and stores its password in
 `keys.local.json`. Switching to it needs an uninstall first
 (`scripts\install.ps1 -Reinstall`), which wipes app data.
+
+---
+
+<sub>Made for a lobby, a workshop, or a kitchen wall. If it ever shows a hole, a
+clipped card or a raw error page, it has failed — open an issue.</sub>
