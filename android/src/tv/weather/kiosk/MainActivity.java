@@ -214,6 +214,28 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(false);
         s.setUseWideViewPort(false);
 
+        // The panel's layout is measured in CSS px. WebView 74 on the TV box
+        // ignores the system font size; newer WebViews apply it, and at
+        // font_scale 1.3 the air-quality card overflows its container and
+        // clips. An explicit text zoom also drops the system font scale, so
+        // 100 pins the page's 16px base on every WebView and device.
+        s.setTextZoom(100);
+
+        // Likewise, a newer WebView may darken the page to match a dark system
+        // theme. The dashboard carries its own palette, so keep it off:
+        // setForceDark covers API 29-32, and 33 renamed the setter, which this
+        // build (compiled against the API 29 jar) has to call reflectively.
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                WebSettings.class.getMethod("setAlgorithmicDarkeningAllowed", boolean.class)
+                        .invoke(s, false);
+            } else if (Build.VERSION.SDK_INT >= 29) {
+                s.setForceDark(WebSettings.FORCE_DARK_OFF);
+            }
+        } catch (Throwable ignored) {
+            // Older WebViews have no darkening to turn off.
+        }
+
         v.setWebViewClient(new WebViewClient() {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {

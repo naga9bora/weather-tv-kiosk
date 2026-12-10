@@ -39,6 +39,7 @@ A 1280x720 WebView kiosk on an Android TV box, plus the shell that hosts it.
 | `tools/build_html.py` | `static/` + `data/locations.json` + `kiosk.local.json` -> `dist/index.html`. |
 | `tools/build_demo.py` | The same page + `tools/demo_shim.js` -> `docs/index.html` for GitHub Pages. |
 | `tools/build_apk.py` | `dist/index.html` + `android/` + local keys -> signed APK. |
+| `tools/new-avd.ps1` | Second AVD on a modern system image (default API 36, WebView 133) for compatibility checks. |
 | `scripts/update-page.ps1` | Push a new page, keep `.bak`, restart. No APK rebuild. |
 | `scripts/install.ps1` | Install the APK and grant the autostart app-op. |
 | `app.py` | Local preview server with the same `/api/*` routes as the shell. |
@@ -56,7 +57,8 @@ If a change needs one of these to bend, stop and rethink the change.
 
 1. **The device WebView is Chrome 74.** No `clamp()`, `min()`, `max()`, `dvh`,
    `svh`, flex `gap`, `inset`, `??`, optional chaining, or top-level `await` in
-   the page. Do not add a framework, a bundler, or an npm dependency.
+   the page. Do not add a framework, a bundler, or an npm dependency. That is
+   the floor: a current WebView must pass too ([🧪 A second WebView](#build-deploy-verify)).
 2. **Vertical sizing is `calc(var(--vh) * N)`** where `--vh` is set from
    `window.innerHeight` (720px on the panel). Do not hard-code pixel heights for
    layout sections.
@@ -113,6 +115,27 @@ python tools\smoke.py --device $env:KIOSK_DEVICE
 adb -s <device> forward tcp:9222 localabstract:webview_devtools_remote_<pid>
 python tools\cdp.py eval "document.getElementById('status').textContent"
 ```
+
+### 🧪 A second WebView
+
+Chrome 74 is the floor, not the only engine. A current WebView honours two
+system settings the box ignores, and each one has already broken the panel:
+the font scale (at 1.3 the air-quality card overflowed its container by 21 px
+and clipped) and the system dark theme. `MainActivity` pins both —
+`setTextZoom(100)` and algorithmic darkening off — so one page renders the same
+on 74 and on 133+. Keep those calls.
+
+`tools/new-avd.ps1` builds a matching test box (1280x720 at 160 dpi, so the same
+CSS-pixel panel) on a modern image:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\new-avd.ps1 -Install   # once, ~1.5 GB
+python tools\smoke.py --device emulator-5556                          # default port
+```
+
+Then vary what the old WebView ignores: `settings put system font_scale 2.0`,
+`cmd uimode night yes`, `wm size 1920x1080`. All must still pass with 16px type.
+Run it after layout or type changes, not only after page-logic changes.
 
 ### 🔏 How the push works
 
@@ -267,6 +290,10 @@ The repository is **public**. Treat every diff as published.
   "A WebView method was called on thread 'JavaBridge'", which killed the
   liveness beat and put the watchdog into a fallback-reload loop. Marshal via
   the main-thread `Handler` before touching the WebView.
+- **An even emulator console port.** `emulator -port N` opens the console on `N`
+  and adb on `N+1`, and adb only accepts an odd port, so an odd `N` (e.g. 5555)
+  leaves the device `offline` for good. Use an even console port: 5554, 5556,
+  5558. `tools/new-avd.ps1` refuses odd ones.
 - **Spaces break adb.** `adb push`/`install` fail on paths containing spaces;
   stage files in `%TEMP%` first. Example device id: `192.0.2.10:5555`
   (documentation range).
@@ -287,6 +314,7 @@ Update `README.md` (tables for sources, kiosk behaviour, keys) and this file if
 you add a constraint, a proxy, or a new local config file. Then:
 
 1. `python tools\build_html.py`
-2. `python tools\smoke.py --device ...` — all 8 checks must pass
+2. `python tools\smoke.py --device ...` — all 8 checks must pass on the TV and,
+   after a layout or type change, on a modern WebView (`emulator-5556`)
 3. screenshot the panel once, before and after any visual change
 4. commit only source: no `dist/`, no keys, no home location
