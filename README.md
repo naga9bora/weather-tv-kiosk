@@ -224,7 +224,9 @@ radar and show the 12-hour strip instead.
 - MET's forecast text is in Malay; the dashboard translates the standard
   phrases and keeps the original underneath.
 - The device WebView is Chrome 74. If you edit the page, avoid `clamp()`,
-  `dvh`, flex `gap` and `??`.
+  `dvh`, flex `gap` and `??`. That is the floor, not the only engine: the shell
+  pins text zoom and darkening, so a current WebView renders the same page.
+  `tools/new-avd.ps1` builds a matching emulator on a modern image to check it.
 - The reference box is Android 10 at 1280×720. The layout is sized from
   `window.innerHeight`, not fixed pixels.
 
@@ -242,7 +244,7 @@ weather-tv/
   static/            the page: index.html (logic + CONFIG), style.css, vendor/
   data/              MET district ids and coordinates
   android/           the kiosk app (Java, manifest, icons)
-  tools/             build, build_demo, find_location, smoke, cdp
+  tools/             build, build_demo, find_location, smoke, cdp, new-avd
   scripts/           install, update-page, uninstall
   app.py             local preview server with the same proxies
   docs/              README screenshots + the generated GitHub Pages demo
